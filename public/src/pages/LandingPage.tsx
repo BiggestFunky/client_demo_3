@@ -23,10 +23,10 @@ export default function LandingPage() {
 
             {/* Hero text */}
              <div className="relative w-full max-w-sm mx-auto flex flex-col items-center text-center text-white mt-8 z-10">
-                <h1 className="text-6xl font-bold tracking-tight drop-shadow-lg">
-                    App Name
+                <h1 style={{ fontSize: '4rem' }} className="font-bold tracking-tight drop-shadow-lg">
+                    Food Grid
                 </h1>
-                <p className="mt-3 text-base font-light text-white/70 max-w-xs">
+                <p style={{ marginTop: '2rem' }} className="text-base font-light text-white/70 max-w-xs">
                     The go-to tool for contractors and city planners alike
                 </p>
             </div>
@@ -57,7 +57,7 @@ export default function LandingPage() {
             {/* Proceed button */}
             <div className="relative w-full max-w-sm mx-auto z-10">
                 <button
-                    onClick={() => navigate('/map')}
+                    onClick={() => navigate('/auth')}
                     className="w-full bg-white text-black font-semibold text-lg py-4 rounded-full shadow-lg hover:bg-white/90 active:scale-95 transition-all duration-200">
                     Get Started For Free
                 </button>

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Search, User, MapPin } from "lucide-react";
+import { Search, User, MapPin, X } from "lucide-react";
 import { Joyride } from "react-joyride";
 import type { Step } from "react-joyride";
 
@@ -20,6 +20,8 @@ export default function MapPage() {
   const [location, setLocation] = useState<string>(
     "Tap the map to select a location",
   );
+  const [query, setQuery] = useState('')
+  const [suggestions, setSuggestions] = useState<any[]>([])
   const [runTour, setRunTour] = useState(false);
 
   // Reference to the iframe so we can talk to the map inside it
@@ -34,27 +36,46 @@ export default function MapPage() {
     );
   };
 
+  // Search for locations using OpenStreetMap Nominatim
+  const searchLocation = async (q: string) => {
+    setQuery(q)
+    if (q.length < 3) { setSuggestions([]); return }
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=4`
+      )
+      const data = await res.json()
+      setSuggestions(data)
+    } catch {
+      setSuggestions([])
+    }
+  }
+
+  // Tell the map to pan to suggestion
+  const selectSuggestion = (place: any) => {
+    const lat = parseFloat(place.lat)
+    const lng = parseFloat(place.lon)
+    setLocation(place.display_name.split(',').slice(0, 2).join(','))
+    setQuery('')
+    setSuggestions([])
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'PAN_TO', lat, lng },
+      '*'
+    )
+    setStep('M2')
+    // Auto-place the circle at the searched location
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'PLACE_CIRCLE', lat, lng },
+      '*'
+    )
+  }
+
   // Listen for location selected event from the map iframe
   useEffect(() => {
     const handleMessage = async (e: MessageEvent) => {
-      if (e.data?.type === "LOCATION_SELECTED") {
-        const { lat, lng } = e.data;
-
-        // Reverse geocode coordinates to a readable address
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
-          );
-          const data = await res.json();
-          const label =
-            data.display_name?.split(",").slice(0, 2).join(",") ??
-            `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-          setLocation(label);
-        } catch {
-          setLocation(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        }
-
-        setStep("M2");
+      if (e.data?.type === 'LOCATION_SELECTED') {
+        setLocation(e.data.label ?? `${e.data.lat.toFixed(4)}, ${e.data.lng.toFixed(4)}`)
+        setStep('M2')
       }
     };
     window.addEventListener("message", handleMessage);
@@ -100,16 +121,40 @@ export default function MapPage() {
 
   return (
     <div className="relative h-screen w-full flex flex-col bg-[#1a1a2e] overflow-hidden">
-      {/* Search bar - Non functional atm */}
+      
+      {/* Search bar with geocoding */}
       <div className="relative z-10 flex items-center gap-3 px-4 pt-10 pb-4">
-        <div className="flex-1 flex items-center gap-2 bg-[#2a2a3e] rounded-2xl px-4 py-3">
-          <Search size={18} className="text-white/50" />
-          <input
-            type="text"
-            placeholder="Search Location"
-            className="bg-transparent text-white placeholder-white/40 outline-none w-full text-sm"
-          />
+        <div className="flex-1 relative">
+          <div className="flex items-center gap-2 bg-[#2a2a3e] rounded-2xl px-4 py-3">
+            <Search size={18} className="text-white/50" />
+            <input
+              type="text"
+              placeholder="Search Location"
+              value={query}
+              onChange={(e) => searchLocation(e.target.value)}
+              className="bg-transparent text-white placeholder-white/40 outline-none w-full text-sm"
+            />
+            {query.length > 0 && (
+              <X size={16} className="text-white/40 cursor-pointer" onClick={() => { setQuery(''); setSuggestions([]) }} />
+            )}
+          </div>
+
+          {/* Dropdown suggestions */}
+          {suggestions.length > 0 && (
+            <div className="absolute top-full left-0 right-0 mt-2 bg-[#2a2a3e] rounded-2xl overflow-hidden z-30">
+              {suggestions.map((place, i) => (
+                <button
+                  key={i}
+                  onClick={() => selectSuggestion(place)}
+                  className="w-full px-4 py-3 text-left text-white/70 text-sm hover:bg-[#3a3a4e] border-b border-white/5 last:border-0"
+                >
+                  {place.display_name.split(',').slice(0, 3).join(',')}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+
         <div className="bg-[#2a2a3e] p-3 rounded-2xl">
           <User size={18} className="text-white" />
         </div>

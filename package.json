@@ -3,6 +3,7 @@
     "css": "^3.0.0",
     "express": "^5.2.1",
     "leaflet": "^1.9.4",
+    "leaflet-geosearch": "^4.4.0",
     "lucide-react": "^1.14.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

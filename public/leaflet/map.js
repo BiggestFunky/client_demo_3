@@ -354,7 +354,7 @@ setTimeout(function () {
   });
 }, 100);
 
-// Draw circle on map click
+// Draw circle on map click and send location + reverse geocoded label to React
 map.on("click", function (e) {
   if (activeCircle) {
     map.removeLayer(activeCircle);
@@ -367,15 +367,21 @@ map.on("click", function (e) {
     fillOpacity: 0.3,
   }).addTo(map);
 
-  // Tell the React UI that a location was picked
-  window.parent.postMessage(
-    {
-      type: "LOCATION_SELECTED",
-      lat: e.latlng.lat,
-      lng: e.latlng.lng,
-    },
-    "*",
-  );
+  // Reverse geocode the clicked point and send the label to React
+  fetch(`https://nominatim.openstreetmap.org/reverse?lat=${e.latlng.lat}&lon=${e.latlng.lng}&format=json`)
+    .then(res => res.json())
+    .then(data => {
+      const label = data.display_name?.split(",").slice(0, 2).join(",") ?? `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`
+      window.parent.postMessage(
+        {
+          type: "LOCATION_SELECTED",
+          lat: e.latlng.lat,
+          lng: e.latlng.lng,
+          label
+        },
+        "*",
+      );
+    })
 
   const hint = document.getElementById("circle-hint");
   if (hint) hint.textContent = "Click map to move circle";
@@ -406,3 +412,21 @@ window.addEventListener("message", function (e) {
     if (activeCircle) activeCircle.setRadius(circleRadius);
   }
 });
+
+// This allows Daniel's main page to tell the map to pan to a specific location (e.g. when clicking a list item)
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'PAN_TO') {
+    map.setView([e.data.lat, e.data.lng], 15)
+  }
+
+  if (e.data && e.data.type === 'PLACE_CIRCLE') {
+    if (activeCircle) map.removeLayer(activeCircle)
+    activeCircle = L.circle([e.data.lat, e.data.lng], {
+      radius: circleRadius,
+      color: '#1977f1',
+      weight: 2,
+      fillColor: '#286cc5',
+      fillOpacity: 0.3,
+    }).addTo(map)
+  }
+})
